@@ -6,6 +6,8 @@
 Linux 和 Windows 主窗口使用系统原生标题栏、按钮、边框、圆角和阴影。只有 macOS 使用沉浸式标题栏，
 保留原生窗口按钮，侧栏和正文延伸到窗口顶部。关闭主窗口仍收起到托盘。
 
+主窗口默认跟随系统外观。单击侧栏底部的主题按钮，可在跟随系统、浅色和深色之间循环切换。应用会记住你的选择。
+
 首次使用时，可选用自动发现的 Java 25，也可以在「JDK 管理」里手动添加或下载 Eclipse Temurin 25，然后在「概览」启动服务。桌面端会下载项目的正式发行
 JAR，并校验文件大小和 SHA-256。
 
@@ -77,7 +79,7 @@ go tool mygo build -platform linux/amd64,windows/amd64,darwin/arm64 -skip-instal
 发布前在桌面端仓库 `wushuo894/ani-rss-desktop` 的 Actions Secrets 中设置 `MYGO_UPDATER_PRIVATE_KEY`，
 值为与 `mygo.json` 中公钥对应的私钥文件完整内容。私钥只需配置一次，不要提交到 Git。
 修改 `mygo.json` 中的版本与 `UPDATE.md` 发行说明后，运行 **Build desktop** 工作流，
-工作流会生成签名更新包、增量包及各平台清单，上传完成后发布 `v版本号`。
+工作流会生成签名全量更新包和各平台清单，上传完成后发布 `v版本号`。
 本地构建也需要通过同名环境变量提供私钥才能生成签名更新文件。
 
 开发版不支持自更新。Linux 上，通过 `install.sh` 安装或解压到可写目录的版本支持应用内更新。`.deb` 和 `.rpm` 版本通过包管理器升级。AppImage 不支持应用内更新。

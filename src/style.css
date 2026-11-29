@@ -166,13 +166,20 @@ html, body, #app {
     font-size: 18px;
 }
 
+.sidebar-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding: 9px 2px 0 11px;
+    border-top: 1px solid var(--line);
+}
+
 .app-status {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: auto;
-    padding: 15px 11px 0;
-    border-top: 1px solid var(--line);
     color: var(--muted);
     white-space: nowrap;
     font-size: 12px;
@@ -180,6 +187,16 @@ html, body, #app {
 
 .app-status.running {
     color: var(--running);
+}
+
+.appearance-button {
+    flex: none;
+    color: var(--muted);
+}
+
+.appearance-button:hover,
+.appearance-button:focus-visible {
+    color: var(--accent);
 }
 
 .status-dot {
