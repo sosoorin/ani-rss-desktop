@@ -112,6 +112,8 @@ html, body, #app {
 .brand img {
     border-radius: 10px;
     object-fit: contain;
+    /* 放大品牌图标，减少资源透明边距造成的视觉偏小。 */
+    transform: scale(1.2);
 }
 
 .brand small {
