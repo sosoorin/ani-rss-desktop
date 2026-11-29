@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref, watchEffect} from 'vue'
+import {computed, ref} from 'vue'
 import {isMyGo, runtime} from 'mygo-runtime'
+import {useAppearance} from './appearance'
 import {provideDesktopState} from './desktopState'
 import JdkView from './views/JdkView.vue'
 import LogsView from './views/LogsView.vue'
@@ -8,55 +9,15 @@ import OverviewView from './views/OverviewView.vue'
 import SettingsView from './views/SettingsView.vue'
 import brand from './brand.png'
 
-const appearanceStorageKey = 'ani-rss-desktop.appearance'
 const appearanceModes = {
   system: {label: '跟随系统', icon: 'mdi-monitor', next: 'light'},
   light: {label: '浅色', icon: 'mdi-weather-sunny', next: 'dark'},
   dark: {label: '深色', icon: 'mdi-weather-night', next: 'system'},
 } as const
-type AppearanceMode = keyof typeof appearanceModes
-
-// 首次打开或本地偏好不可用时，沿用系统主题。
-function loadAppearance(): AppearanceMode {
-  try {
-    const saved = localStorage.getItem(appearanceStorageKey)
-    if (saved === 'light' || saved === 'dark') return saved
-  } catch {
-    // 存储受限时，主题仍然可以在当前窗口切换。
-  }
-  return 'system'
-}
-
-const appearance = ref(loadAppearance())
+const {appearance, dark, setAppearance} = useAppearance()
 const appearanceOption = computed(() => appearanceModes[appearance.value])
-const systemAppearance = window.matchMedia('(prefers-color-scheme: dark)')
-const systemDark = ref(systemAppearance.matches)
-const dark = computed(() => appearance.value === 'system' ? systemDark.value : appearance.value === 'dark')
 // 只有 macOS 页面延伸到标题栏下方，并为原生窗口按钮预留空间。
 const immersiveWindow = isMyGo() && runtime().platform === 'darwin'
-
-// 每次点击切换一档，并保存选择供下次打开主窗口时使用。
-function cycleAppearance() {
-  appearance.value = appearanceOption.value.next
-  try {
-    localStorage.setItem(appearanceStorageKey, appearance.value)
-  } catch {
-    // 存储受限时保留当前窗口的选择。
-  }
-}
-
-// 系统外观变化时即时更新跟随系统模式。
-function updateSystemAppearance(event: MediaQueryListEvent) {
-  systemDark.value = event.matches
-}
-
-onMounted(() => systemAppearance.addEventListener('change', updateSystemAppearance))
-onUnmounted(() => systemAppearance.removeEventListener('change', updateSystemAppearance))
-
-// 自定义样式与 Vuetify 使用同一外观，根节点变量也能覆盖弹窗。
-watchEffect(() => {
-  document.documentElement.dataset.appearance = dark.value ? 'dark' : 'light'
-})
 
 const sections = [
   {id: 'overview', title: '概览', icon: 'mdi-view-dashboard-outline'},
@@ -102,7 +63,7 @@ const progress = computed(() => status.value?.total ? (status.value.received / s
           </div>
           <v-btn class="appearance-button" type="button" variant="text" size="small" density="comfortable"
                  :icon="appearanceOption.icon" :title="`主题 · ${appearanceOption.label}`"
-                 :aria-label="`切换主题，当前为${appearanceOption.label}`" @click="cycleAppearance"/>
+                 :aria-label="`切换主题，当前为${appearanceOption.label}`" @click="setAppearance(appearanceOption.next)"/>
         </div>
       </aside>
 

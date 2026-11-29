@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import {computed} from 'vue'
+import {useAppearance} from './appearance'
 import {Desktop} from './mygo'
 import {provideDesktopState} from './desktopState'
 import brand from './brand.png'
 
+useAppearance()
 const {status, busy, working, notification, act} = provideDesktopState()
 const labels: Record<string, string> = {
   stopped: '已停止', starting: '正在启动', running: '运行中', stopping: '正在停止', failed: '启动失败',
