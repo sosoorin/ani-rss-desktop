@@ -6,7 +6,7 @@ import {provideDesktopState} from './desktopState'
 import brand from './brand.png'
 
 useAppearance()
-const {status, busy, working, notification, act} = provideDesktopState()
+const {status, busy, working, notification, desktopVersion, progress, transfer, act, cancelDownload} = provideDesktopState()
 const labels: Record<string, string> = {
   stopped: '已停止', starting: '正在启动', running: '运行中', stopping: '正在停止', failed: '启动失败',
 }
@@ -16,7 +16,6 @@ const canStart = computed(() => !working.value && ['stopped', 'failed'].includes
 const canRestart = computed(() => !working.value && status.value?.state === 'running')
 const canStop = computed(() => !working.value && ['starting', 'running'].includes(status.value?.state ?? ''))
 const canOpenWeb = computed(() => canRestart.value && Boolean(status.value?.url))
-const progress = computed(() => status.value?.total ? Math.min(100, status.value.received / status.value.total * 100) : undefined)
 </script>
 
 <template>
@@ -45,7 +44,12 @@ const progress = computed(() => status.value?.total ? Math.min(100, status.value
     </div>
 
     <div v-if="status?.operation" class="tray-progress" role="status">
-      <span>{{ status.operation }}</span><span v-if="progress !== undefined">{{ Math.round(progress) }}%</span>
+      <span>{{ status.operation }}</span>
+      <span class="tray-progress-detail">
+        <span v-if="transfer">{{ transfer }}</span>
+        <span v-if="progress !== undefined">{{ Math.round(progress) }}%</span>
+        <button v-if="status.cancelable" class="cancel-button" @click="cancelDownload">取消</button>
+      </span>
       <progress :value="progress" max="100" aria-label="当前操作进度"/>
     </div>
     <p v-if="notification.open" class="tray-message" role="alert">{{ notification.message }}</p>
@@ -56,7 +60,7 @@ const progress = computed(() => status.value?.total ? Math.min(100, status.value
       <button :disabled="working" @click="act(Desktop.checkDesktopUpdate)"><i class="mdi mdi-update" aria-hidden="true"/>检查桌面端更新<i class="mdi mdi-chevron-right trailing" aria-hidden="true"/></button>
     </nav>
     <footer class="tray-footer">
-      <span>{{ busy ? '正在处理…' : 'ani-rss-desktop' }}</span>
+      <span>{{ busy ? '正在处理…' : 'ani-rss-desktop' + (desktopVersion ? ' v' + desktopVersion : '') }}</span>
       <button class="quit-button" @click="act(Desktop.quitDesktop)"><i class="mdi mdi-power" aria-hidden="true"/>退出桌面端</button>
     </footer>
   </main>

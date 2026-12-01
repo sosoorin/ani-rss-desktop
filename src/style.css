@@ -299,11 +299,34 @@ h2 {
 
 .service-meta {
     display: flex;
+    align-items: center;
     gap: 10px;
     flex-wrap: wrap;
     margin-top: 5px;
     color: var(--muted);
     font-size: 12px;
+}
+
+.service-url {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    margin: -1px -6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.service-url:hover,
+.service-url:focus-visible {
+    color: var(--accent);
+    background: var(--nav-hover);
+    outline: none;
 }
 
 .service-icon {
@@ -406,14 +429,37 @@ td .v-progress-linear {
 .operation {
     display: grid;
     grid-template-columns: 1fr auto;
+    align-items: center;
     gap: 6px;
     color: var(--accent);
     font-size: 13px;
     margin-bottom: 14px;
 }
 
+.operation-detail {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 22px;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
 .operation .v-progress-linear {
     grid-column: 1 / -1;
+}
+
+/* 启动设置有未保存的更改时，在菜单项右侧提示。 */
+.nav-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.sidebar nav .v-btn__append {
+    margin-inline: auto 0;
 }
 
 .log-controls, .field-with-button, .download-controls {
@@ -425,6 +471,16 @@ td .v-progress-linear {
 .log-controls .v-input {
     flex: 1 1 160px;
     min-width: 120px;
+}
+
+.log-controls {
+    flex-wrap: wrap;
+}
+
+.log-tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .log-panel, .command-output {
@@ -444,7 +500,7 @@ td .v-progress-linear {
     font-family: "SF Mono", "Cascadia Mono", ui-monospace, monospace;
 }
 
-.command-output {
+.log-panel.wrap, .command-output {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }

@@ -124,6 +124,12 @@ func (d *Desktop) DownloadJDK(releaseName string) error {
 		if index < 0 {
 			return errors.New("该 Temurin 版本已不在下载列表中，请刷新")
 		}
+		// 下载前先比对已安装的托管 JDK，避免下载并解压完整安装包后才发现重复。
+		if version := releases[index].Runtime; slices.ContainsFunc(d.GetJDKs(), func(jdk JDK) bool {
+			return jdk.Managed && jdk.Usable && jdk.Version == version
+		}) {
+			return fmt.Errorf("Temurin %s 已安装", version)
+		}
 		pkg := releases[index].archive
 		base := filepath.Join(d.root, "jdks")
 		if err := os.MkdirAll(base, 0700); err != nil {

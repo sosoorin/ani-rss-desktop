@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import {computed, onActivated, onDeactivated, ref} from 'vue'
+import {computed, onActivated, onDeactivated, ref, watchEffect} from 'vue'
 import {useDesktopState} from '../desktopState'
 import {Desktop, type JDK, type Settings} from '../mygo'
 
 const emit = defineEmits<{ showJdks: [] }>()
-const {status, busy, running, active, working, notify, act} = useDesktopState()
+const {status, busy, running, active, working, settingsDirty, desktopVersion, notify, act} = useDesktopState()
 const settings = ref<Settings>()
 const selectedJava = ref<JDK>()
 const extraArgs = ref('')
@@ -33,6 +33,9 @@ const draft = computed(() => {
   }
 })
 const changed = computed(() => draft.value !== undefined && JSON.stringify(draft.value) !== savedSettings.value)
+watchEffect(() => {
+  settingsDirty.value = changed.value
+})
 
 // 数字输入允许临时清空，只有完整且有效的参数才能保存。
 const invalidSettings = computed(() => {
@@ -90,6 +93,13 @@ function pickDataDirectory() {
   })
 }
 
+// 在文件管理器中打开当前填写的数据目录。
+function openDataDirectory() {
+  const dir = settings.value?.dataDir
+  if (!dir) return
+  return act(() => Desktop.openDataDirectory(dir))
+}
+
 // 系统登录项独立即时生效，并重新读取操作系统返回的状态。
 function setAutoStart(enabled: boolean | null) {
   return act(async () => {
@@ -109,12 +119,14 @@ function openPassword() {
 
 // 通过 Go 将用户名和新密码写入服务配置文件。
 function submitPassword() {
-  if (!username.value.trim() || !newPassword.value.trim()) {
+  const user = username.value.trim()
+  const pass = newPassword.value.trim()
+  if (!user || !pass) {
     notify('请输入用户名和新密码')
     return
   }
   return act(async () => {
-    await Desktop.changePassword(username.value, newPassword.value)
+    await Desktop.changePassword(user, pass)
     dialog.value = null
     newPassword.value = ''
   }, '登录信息已更新')
@@ -162,8 +174,11 @@ onDeactivated(() => {
             <div class="field-with-button settings-wide">
               <v-text-field v-model="settings.dataDir" label="配置与数据目录" variant="outlined" density="comfortable"
                             hide-details :disabled="working"/>
-              <v-btn variant="tonal" prepend-icon="mdi-folder-open-outline" :disabled="working"
+              <v-btn variant="tonal" prepend-icon="mdi-folder-search-outline" :disabled="working"
                      @click="pickDataDirectory">浏览
+              </v-btn>
+              <v-btn variant="text" prepend-icon="mdi-folder-open-outline"
+                     :disabled="working || !settings.dataDir.trim()" @click="openDataDirectory">打开目录
               </v-btn>
             </div>
             <v-text-field v-model="settings.address" label="绑定 IP 地址" variant="outlined" density="comfortable"
@@ -256,7 +271,9 @@ onDeactivated(() => {
           <div class="preference-row">
             <div>
               <div class="setting-title">桌面端更新</div>
-              <p class="setting-detail">更新 ani-rss-desktop 应用</p>
+              <p class="setting-detail">
+                {{ desktopVersion ? `当前版本 v${desktopVersion}` : '更新 ani-rss-desktop 应用' }}
+              </p>
             </div>
             <v-btn variant="tonal" size="small" :disabled="working"
                    @click="act(Desktop.checkDesktopUpdate)">检查更新</v-btn>

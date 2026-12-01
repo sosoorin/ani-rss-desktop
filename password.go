@@ -43,12 +43,14 @@ func (d *Desktop) GetLoginUsername() (string, error) {
 }
 
 // ChangePassword 更新用户名和密码。运行中的实例先停止，避免覆盖配置。
+// 密码与 Web UI 登录框一致去除首尾空白，避免粘贴时带入的空格或换行导致无法登录。
 func (d *Desktop) ChangePassword(username, next string) error {
 	username = strings.TrimSpace(username)
+	next = strings.TrimSpace(next)
 	if username == "" {
 		return errors.New("请输入用户名")
 	}
-	if strings.TrimSpace(next) == "" {
+	if next == "" {
 		return errors.New("请输入新密码")
 	}
 	return d.action("修改密码", func() error {

@@ -30,9 +30,8 @@ const stateLabels: Record<string, string> = {
   stopped: '已停止', starting: '启动中', running: '运行中', stopping: '停止中', failed: '启动失败',
 }
 const page = ref<(typeof sections)[number]['id']>('overview')
-const {status, notification} = provideDesktopState()
+const {status, notification, settingsDirty, progress, transfer, cancelDownload} = provideDesktopState()
 const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
-const progress = computed(() => status.value?.total ? (status.value.received / status.value.total) * 100 : undefined)
 </script>
 
 <template>
@@ -54,6 +53,9 @@ const progress = computed(() => status.value?.total ? (status.value.received / s
               @click="page = section.id"
           >
             {{ section.title }}
+            <template v-if="section.id === 'settings' && settingsDirty" #append>
+              <span class="nav-dot" title="有未保存的更改" aria-label="有未保存的更改"></span>
+            </template>
           </v-btn>
         </nav>
         <div class="sidebar-footer">
@@ -70,7 +72,11 @@ const progress = computed(() => status.value?.total ? (status.value.received / s
       <main class="main">
         <div v-if="status?.operation" class="operation" role="status">
           <span>{{ status.operation }}</span>
-          <span v-if="progress !== undefined">{{ Math.round(progress) }}%</span>
+          <span class="operation-detail">
+            <span v-if="transfer" class="mono">{{ transfer }}</span>
+            <span v-if="progress !== undefined" class="mono">{{ Math.round(progress) }}%</span>
+            <v-btn v-if="status.cancelable" size="x-small" variant="text" color="primary" @click="cancelDownload">取消</v-btn>
+          </span>
           <v-progress-linear :model-value="progress" :indeterminate="progress === undefined" color="primary" rounded/>
         </div>
 

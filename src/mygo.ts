@@ -24,10 +24,14 @@ export interface JDK {
   usable: boolean;
 }
 
-/** JDKRelease 是 Adoptium 为本机系统和架构提供的正式 JDK 版本。 */
+/**
+ * JDKRelease 是 Adoptium 为本机系统和架构提供的正式 JDK 版本。
+ * Runtime 与 java.version 格式一致，界面据此标注已安装的版本。
+ */
 export interface JDKRelease {
   id: string;
   version: string;
+  runtime: string;
   major: number;
 }
 
@@ -63,6 +67,10 @@ export interface Status {
   operation: string;
   received: number;
   total: number;
+  /** 最近约一秒的下载速率，单位为字节每秒。 */
+  speed: number;
+  /** 当前操作处于可取消的下载阶段。 */
+  cancelable: boolean;
 }
 
 export interface UpdateInfo {
@@ -77,12 +85,22 @@ export interface UpdateInfo {
 export const Desktop = {
   /** AddJDK 将现有安装登记到列表。路径可指向 JDK 根目录、macOS 包或 java。 */
   addJDK: bind<[string], void>("Desktop.AddJDK", (path: string) => [path]),
-  /** ChangePassword 更新用户名和密码。运行中的实例先停止，避免覆盖配置。 */
+  /**
+   * CancelDownload 取消进行中的下载；没有下载时不做任何事。
+   * 不经过 action 串行锁，因为下载本身正持有该锁。
+   */
+  cancelDownload: bind<[], void>("Desktop.CancelDownload", () => []),
+  /**
+   * ChangePassword 更新用户名和密码。运行中的实例先停止，避免覆盖配置。
+   * 密码与 Web UI 登录框一致去除首尾空白，避免粘贴时带入的空格或换行导致无法登录。
+   */
   changePassword: bind<[string, string], void>("Desktop.ChangePassword", (username: string, next: string) => [username, next]),
   /** CheckDesktopUpdate 打开桌面端更新窗口，检查、安装和重启由 MyGo 负责。 */
   checkDesktopUpdate: bind<[], void>("Desktop.CheckDesktopUpdate", () => []),
   /** CheckUpdate 返回当前版本与 GitHub 最新正式版本。 */
   checkUpdate: bind<[], UpdateInfo>("Desktop.CheckUpdate", () => []),
+  /** ClearLogs 清空桌面端缓存的进程输出，不影响 ani-rss 写入数据目录的日志文件。 */
+  clearLogs: bind<[], void>("Desktop.ClearLogs", () => []),
   /** CopyText 通过系统剪贴板复制日志或接入地址。 */
   copyText: bind<[string], void>("Desktop.CopyText", (text: string) => [text]),
   /** DeleteJDK 移除记录，只清理由桌面端下载的对应安装目录。 */
@@ -93,6 +111,8 @@ export const Desktop = {
   downloadJDK: bind<[string], void>("Desktop.DownloadJDK", (releaseName: string) => [releaseName]),
   /** GetAutoStart 读取操作系统当前的用户登录项状态。 */
   getAutoStart: bind<[], boolean>("Desktop.GetAutoStart", () => []),
+  /** GetDesktopVersion 返回桌面端自身的版本号，开发模式下可能为空。 */
+  getDesktopVersion: bind<[], string>("Desktop.GetDesktopVersion", () => []),
   /** GetJDKVersions 从 Adoptium 获取可下载的版本，界面直接使用这些选项。 */
   getJDKVersions: bind<[], JDKRelease[]>("Desktop.GetJDKVersions", () => []),
   /** GetJDKs 列出已登记的 JDK，并标记已被外部移除的条目。 */
@@ -109,7 +129,12 @@ export const Desktop = {
   getSettings: bind<[], Settings>("Desktop.GetSettings", () => []),
   /** GetStatus 返回当前进程的状态和后台操作进度。 */
   getStatus: bind<[], Status>("Desktop.GetStatus", () => []),
-  /** OpenLogDirectory 打开最近生效的数据目录下的日志文件夹。 */
+  /** OpenDataDirectory 在文件管理器中打开表单里填写的配置与数据目录，不会创建不存在的路径。 */
+  openDataDirectory: bind<[string], void>("Desktop.OpenDataDirectory", (path: string) => [path]),
+  /**
+   * OpenLogDirectory 打开最近生效的数据目录下的日志文件夹。
+   * 首次启动前日志目录尚未生成，先创建再打开，避免系统文件管理器报错。
+   */
   openLogDirectory: bind<[], void>("Desktop.OpenLogDirectory", () => []),
   /** OpenWeb 使用实际生效的地址在外部浏览器打开 Web UI 或 Swagger。 */
   openWeb: bind<[string], void>("Desktop.OpenWeb", (page: string) => [page]),

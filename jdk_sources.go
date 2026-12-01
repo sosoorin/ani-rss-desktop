@@ -14,9 +14,11 @@ import (
 )
 
 // JDKRelease 是 Adoptium 为本机系统和架构提供的正式 JDK 版本。
+// Runtime 与 java.version 格式一致，界面据此标注已安装的版本。
 type JDKRelease struct {
 	ID      string `json:"id"`
 	Version string `json:"version"`
+	Runtime string `json:"runtime"`
 	Major   int    `json:"major"`
 	archive temurinPackage
 }
@@ -53,12 +55,20 @@ func temurinReleases(ctx context.Context) ([]JDKRelease, error) {
 		for _, binary := range entry.Binaries {
 			pkg := binary.Package
 			if pkg.Link != "" && (strings.HasSuffix(pkg.Name, ".zip") || strings.HasSuffix(pkg.Name, ".tar.gz")) {
-				releases = append(releases, JDKRelease{ID: entry.Name, Version: entry.Version.OpenJDK, Major: entry.Version.Major, archive: pkg})
+				releases = append(releases, JDKRelease{ID: entry.Name, Version: entry.Version.OpenJDK, Runtime: releaseRuntime(entry.Version.OpenJDK), Major: entry.Version.Major, archive: pkg})
 				break
 			}
 		}
 	}
 	return releases, nil
+}
+
+// releaseRuntime 将 Adoptium 的 openjdk_version 转为 java.version 的格式，例如 25.0.1+8-LTS 对应 25.0.1。
+func releaseRuntime(version string) string {
+	if i := strings.IndexAny(version, "+-"); i >= 0 {
+		return version[:i]
+	}
+	return version
 }
 
 // DiscoverJDKs 扫描新增的系统安装并保留用户已有的选用设置。

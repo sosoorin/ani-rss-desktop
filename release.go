@@ -141,6 +141,13 @@ func (d *Desktop) replaceJar(staged string) (string, error) {
 	return backup, nil
 }
 
+// removeJarBackup 在新版成功就绪后删除回滚备份，避免长期占用磁盘。
+func (d *Desktop) removeJarBackup() {
+	if err := os.Remove(d.jar() + ".bak"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		d.appendLog([]byte(fmt.Sprintf("\n清理旧版 JAR 备份失败：%v\n", err)))
+	}
+}
+
 // stageJar 下载并确认 Spring Boot 构建元数据与发行标签一致。
 func (d *Desktop) stageJar(release jarRelease) (string, string, error) {
 	stage, err := os.MkdirTemp(d.root, ".jar-*")

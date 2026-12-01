@@ -41,7 +41,9 @@ button:not(:disabled):hover { background: var(--hover); }
 .service-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 0 15px; }
 .service-buttons button { display: flex; justify-content: center; align-items: center; gap: 5px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 8px; }
 .service-buttons .mdi { font-size: 17px; }
-.tray-progress { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--muted); padding: 0 2px 13px; font-size: 12px; }
+.tray-progress { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); padding: 0 2px 13px; font-size: 12px; }
+.tray-progress-detail { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.cancel-button { padding: 2px 6px; border-radius: 5px; color: var(--accent); font-size: 12px; }
 .tray-progress progress { width: 100%; height: 5px; accent-color: var(--accent); }
 .tray-message { margin: 0 0 12px; padding: 10px; border-radius: 8px; background: color-mix(in srgb, var(--error) 8%, transparent); color: var(--error); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .tray-links { padding: 7px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

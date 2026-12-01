@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {onActivated, onDeactivated, ref} from 'vue'
+import {computed, onActivated, onDeactivated, ref} from 'vue'
 import {useDesktopState} from '../desktopState'
 import {Desktop, type JDK, type JDKRelease} from '../mygo'
 
@@ -14,6 +14,22 @@ const loadingJDKs = ref(false)
 const jdkSourceError = ref('')
 const selectedForRemoval = ref<JDK>()
 
+// 已安装的托管 JDK 版本集合，用于在下载列表中标注并阻止重复下载。
+const installedVersions = computed(() => new Set(
+    jdks.value.filter(jdk => jdk.managed && jdk.usable).map(jdk => jdk.version),
+))
+const releaseItems = computed(() => availableJDKs.value.map(release => {
+  const installed = installedVersions.value.has(release.runtime)
+  return {
+    id: release.id,
+    title: installed ? `${release.version}（已安装）` : release.version,
+    installed,
+  }
+}))
+const selectedReleaseInstalled = computed(() =>
+    releaseItems.value.some(item => item.id === jdkRelease.value && item.installed),
+)
+
 // 刷新本机 JDK 列表和下次启动选中的条目。
 async function refreshJDKs() {
   const [items, current] = await Promise.all([Desktop.getJDKs(), Desktop.getSettings()])
@@ -21,7 +37,7 @@ async function refreshJDKs() {
   configuredJDK.value = current.jdkId
 }
 
-// 从 Adoptium 加载可下载版本，优先选中列表内的 Java 25。
+// 从 Adoptium 加载可下载版本，优先选中列表内未安装的 Java 25。
 async function loadJDKVersions() {
   if (loadingJDKs.value) return
   loadingJDKs.value = true
@@ -29,7 +45,10 @@ async function loadJDKVersions() {
   try {
     availableJDKs.value = (await Desktop.getJDKVersions()) ?? []
     if (!availableJDKs.value.some(release => release.id === jdkRelease.value)) {
-      jdkRelease.value = (availableJDKs.value.find(release => release.major === 25) ?? availableJDKs.value[0])?.id ?? null
+      const preferred = availableJDKs.value.find(release => release.major === 25 && !installedVersions.value.has(release.runtime))
+          ?? availableJDKs.value.find(release => release.major === 25)
+          ?? availableJDKs.value[0]
+      jdkRelease.value = preferred?.id ?? null
     }
     if (!availableJDKs.value.length) jdkSourceError.value = '此系统暂无可下载的版本。'
   } catch (error) {
@@ -42,7 +61,7 @@ async function loadJDKVersions() {
 // 下载选中的 API 发行版，并刷新本机安装列表。
 function installJDK() {
   const release = jdkRelease.value
-  if (!release) return
+  if (!release || selectedReleaseInstalled.value) return
   return act(async () => {
     await Desktop.downloadJDK(release)
     await refreshJDKs()
@@ -122,13 +141,15 @@ onDeactivated(() => {
     <section class="panel">
       <h2>下载 Eclipse Temurin</h2>
       <div class="download-controls">
-        <v-select v-model="jdkRelease" :items="availableJDKs" item-title="version" item-value="id" label="JDK 发行版本"
-                  :loading="loadingJDKs" :disabled="loadingJDKs || !availableJDKs.length || working"
+        <v-select v-model="jdkRelease" :items="releaseItems" item-title="title" item-value="id"
+                  :item-props="item => ({ disabled: item.installed })" label="JDK 发行版本"
+                  :loading="loadingJDKs" :disabled="loadingJDKs || !releaseItems.length || working"
                   density="comfortable" variant="outlined" hide-details/>
         <v-btn icon="mdi-refresh" variant="text" aria-label="刷新可下载的 JDK" :disabled="loadingJDKs || working"
                @click="loadJDKVersions"/>
-        <v-btn color="primary" prepend-icon="mdi-download" :disabled="working || !jdkRelease" @click="installJDK">下载
-          JDK
+        <v-btn color="primary" prepend-icon="mdi-download"
+               :disabled="working || !jdkRelease || selectedReleaseInstalled" @click="installJDK">
+          {{ selectedReleaseInstalled ? '已安装' : '下载 JDK' }}
         </v-btn>
       </div>
       <p v-if="jdkSourceError" role="alert" class="form-note">{{ jdkSourceError }}</p>

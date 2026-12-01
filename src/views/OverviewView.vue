@@ -103,7 +103,12 @@ onDeactivated(() => {
           <h2>ani-rss 服务</h2>
           <div class="service-meta">
             <span v-if="status?.version" class="mono">v{{ status.version }}</span>
-            <span v-if="running" class="mono">{{ status?.url }}</span>
+            <button v-if="running && status?.url" type="button" class="service-url mono"
+                    title="点击复制服务地址" aria-label="复制服务地址"
+                    @click="act(() => Desktop.copyText(status!.url), '服务地址已复制')">
+              <span>{{ status.url }}</span>
+              <v-icon icon="mdi-content-copy" size="13"/>
+            </button>
             <span v-else-if="!status?.version">尚未安装</span>
           </div>
         </div>

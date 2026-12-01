@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+	"unicode/utf8"
 )
 
 type javaRun struct {
@@ -222,6 +223,8 @@ func (d *Desktop) runJava(ctx context.Context, run *javaRun, settings Settings, 
 	d.mu.Lock()
 	d.status.State = "running"
 	d.mu.Unlock()
+	// 当前 JAR 已成功就绪，回滚用的旧版不再需要。
+	d.removeJarBackup()
 	select {
 	case run.ready <- nil:
 	default:
@@ -270,12 +273,28 @@ func (w serviceLog) Write(data []byte) (int, error) {
 }
 
 // appendLog 保留最近 256 KiB，避免长时间运行累积内存。
+// 裁剪后从下一行开始保留，单行过长时至少对齐到 UTF-8 字符边界，避免开头出现半行或乱码。
 func (d *Desktop) appendLog(data []byte) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.logText = append(d.logText, data...)
 	const capacity = 256 * 1024
 	if len(d.logText) > capacity {
-		d.logText = bytes.Clone(d.logText[len(d.logText)-capacity:])
+		kept := d.logText[len(d.logText)-capacity:]
+		if i := bytes.IndexByte(kept, '\n'); i >= 0 {
+			kept = kept[i+1:]
+		} else {
+			for len(kept) > 0 && !utf8.RuneStart(kept[0]) {
+				kept = kept[1:]
+			}
+		}
+		d.logText = bytes.Clone(kept)
 	}
+}
+
+// ClearLogs 清空桌面端缓存的进程输出，不影响 ani-rss 写入数据目录的日志文件。
+func (d *Desktop) ClearLogs() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.logText = nil
 }

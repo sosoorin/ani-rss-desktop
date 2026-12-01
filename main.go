@@ -2,11 +2,13 @@ package main
 
 import (
 	_ "embed"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
@@ -167,13 +169,40 @@ func (d *Desktop) OpenWeb(page string) error {
 }
 
 // OpenLogDirectory 打开最近生效的数据目录下的日志文件夹。
+// 首次启动前日志目录尚未生成，先创建再打开，避免系统文件管理器报错。
 func (d *Desktop) OpenLogDirectory() error {
 	path := d.GetStatus().RunningDir
 	if path == "" {
 		path = d.GetSettings().DataDir
 	}
-	return mygo.Shell.OpenPath(filepath.Join(path, "logs"))
+	logs := filepath.Join(path, "logs")
+	if err := os.MkdirAll(logs, 0700); err != nil {
+		return fmt.Errorf("无法创建日志目录：%w", err)
+	}
+	return mygo.Shell.OpenPath(logs)
 }
+
+// OpenDataDirectory 在文件管理器中打开表单里填写的配置与数据目录，不会创建不存在的路径。
+func (d *Desktop) OpenDataDirectory(path string) error {
+	path = strings.TrimSpace(path)
+	if !filepath.IsAbs(path) {
+		return errors.New("请填写配置与数据目录的绝对路径")
+	}
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return errors.New("目录尚不存在，保存设置并启动服务后会自动创建")
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return errors.New("该路径不是目录")
+	}
+	return mygo.Shell.OpenPath(path)
+}
+
+// GetDesktopVersion 返回桌面端自身的版本号，开发模式下可能为空。
+func (d *Desktop) GetDesktopVersion() string { return strings.TrimPrefix(mygo.App.Version(), "v") }
 
 // CopyText 通过系统剪贴板复制日志或接入地址。
 func (d *Desktop) CopyText(text string) { mygo.Clipboard.WriteText(text) }

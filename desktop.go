@@ -49,6 +49,8 @@ type Status struct {
 	Operation  string `json:"operation"`
 	Received   int64  `json:"received"`
 	Total      int64  `json:"total"`
+	Speed      int64  `json:"speed"`      // 最近约一秒的下载速率，单位为字节每秒。
+	Cancelable bool   `json:"cancelable"` // 当前操作处于可取消的下载阶段。
 }
 
 // Desktop 是前端调用的本机管理服务。op 串行化配置和进程操作，mu 保护界面快照。
@@ -63,6 +65,8 @@ type Desktop struct {
 	proc       *javaRun
 	mainWindow *mygo.Window // 仅供快捷面板回到主窗口，读写由 mu 保护。
 	logText    []byte
+	// cancelDownload 取消进行中的下载，由 mu 保护；没有下载时为 nil。
+	cancelDownload context.CancelFunc
 }
 
 var errBusy = errors.New("有其他管理操作正在进行")
@@ -126,6 +130,7 @@ func (d *Desktop) action(name string, run func() error) error {
 	defer func() {
 		d.mu.Lock()
 		d.status.Operation, d.status.Received, d.status.Total = "", 0, 0
+		d.status.Speed, d.status.Cancelable = 0, false
 		d.mu.Unlock()
 	}()
 	return run()
