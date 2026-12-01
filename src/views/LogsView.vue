@@ -7,18 +7,21 @@ const {act, notify} = useDesktopState()
 const logQuery = ref<string | null>('')
 const logs = ref('')
 const logPanel = ref<HTMLElement>()
-// 位于底部时跟随新输出；用户向上翻阅时暂停，回到底部后自动恢复。
-const follow = ref(true)
+// 开启自动滚动时跟随新输出；用户向上翻阅时自动暂停。
+const follow = ref(false)
 const wrap = ref(false)
 const refreshing = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 let loading = false
 let failed = false
 
-const filteredLogs = computed(() => {
+const filteredLines = computed(() => {
+  if (!logs.value) return []
+  const lines = logs.value.split('\n')
   const query = (logQuery.value ?? '').trim().toLowerCase()
-  return query ? logs.value.split('\n').filter(line => line.toLowerCase().includes(query)).join('\n') : logs.value
+  return query ? lines.filter(line => line.toLowerCase().includes(query)) : lines
 })
+const filteredLogs = computed(() => filteredLines.value.join('\n'))
 
 // 滚动到最后一行，等待新内容渲染完成后再计算高度。
 async function scrollToBottom() {
@@ -27,10 +30,12 @@ async function scrollToBottom() {
   if (panel) panel.scrollTop = panel.scrollHeight
 }
 
-// 用户滚动时判断是否仍停留在底部附近，决定后续是否自动跟随。
+// 开启跟随时若用户向上翻阅，自动取消跟随。
 function onScroll() {
   const panel = logPanel.value
-  if (panel) follow.value = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 24
+  if (follow.value && panel && panel.scrollHeight - panel.scrollTop - panel.clientHeight >= 24) {
+    follow.value = false
+  }
 }
 
 // 开启跟随时立即回到底部。
@@ -39,13 +44,14 @@ function toggleFollow() {
   if (follow.value) void scrollToBottom()
 }
 
-// 读取最近输出。单次失败只提示一次并继续轮询，恢复后自动清除失败状态。
+// 读取最近输出。内容未变化时不触发重绘；单次失败只提示一次并继续轮询。
 async function refreshLogs(manual = false) {
   if (loading) return
   loading = true
   if (manual) refreshing.value = true
   try {
-    logs.value = await Desktop.getLogs()
+    const next = await Desktop.getLogs()
+    if (next !== logs.value) logs.value = next
     failed = false
   } catch (error) {
     if (!failed || manual) notify(error instanceof Error ? error.message : String(error))
@@ -67,18 +73,16 @@ function clearLogs() {
   return act(async () => {
     await Desktop.clearLogs()
     logs.value = ''
-    follow.value = true
   })
 }
 
 // 内容或筛选变化后，跟随模式下保持在最后一行。
-watch(filteredLogs, () => {
+watch(filteredLines, () => {
   if (follow.value) void scrollToBottom()
 })
 
 // 打开日志页时立即刷新并回到底部，离开时停止轮询。
 onActivated(() => {
-  follow.value = true
   timer = setInterval(refreshLogs, 800)
   void refreshLogs().then(scrollToBottom)
 })
@@ -111,12 +115,16 @@ onDeactivated(() => {
                @click="act(() => Desktop.copyText(filteredLogs), '日志已复制')">复制
         </v-btn>
         <v-btn variant="text" prepend-icon="mdi-folder-open-outline" @click="act(Desktop.openLogDirectory)">
-          打开日志目录
+          打开目录
         </v-btn>
       </div>
-      <pre ref="logPanel" class="log-panel" :class="{ wrap }" @scroll.passive="onScroll">{{
-          filteredLogs || (logQuery ? '未找到匹配的日志。' : '暂无进程输出。')
-        }}</pre>
+      <!-- 按行独立渲染，避免 macOS WKWebView 中 <pre> 单文本节点追加内容时局部漏绘。 -->
+      <div ref="logPanel" class="log-panel" :class="{ wrap }" role="log" @scroll.passive="onScroll">
+        <template v-if="filteredLines.length">
+          <div v-for="(line, index) in filteredLines" :key="index" class="log-line">{{ line || ' ' }}</div>
+        </template>
+        <div v-else class="log-line">{{ logQuery ? '未找到匹配的日志。' : '暂无进程输出。' }}</div>
+      </div>
     </section>
   </div>
 </template>

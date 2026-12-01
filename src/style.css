@@ -500,7 +500,12 @@ td .v-progress-linear {
     font-family: "SF Mono", "Cascadia Mono", ui-monospace, monospace;
 }
 
-.log-panel.wrap, .command-output {
+.log-line {
+    white-space: pre;
+    min-height: 1.65em;
+}
+
+.log-panel.wrap .log-line, .command-output {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
