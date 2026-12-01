@@ -141,8 +141,7 @@ onDeactivated(() => {
     <section class="panel">
       <h2>下载 Eclipse Temurin</h2>
       <div class="download-controls">
-        <v-select v-model="jdkRelease" :items="releaseItems" item-title="title" item-value="id"
-                  :item-props="item => ({ disabled: item.installed })" label="JDK 发行版本"
+        <v-select v-model="jdkRelease" :items="releaseItems" item-title="title" item-value="id" label="JDK 发行版本"
                   :loading="loadingJDKs" :disabled="loadingJDKs || !releaseItems.length || working"
                   density="comfortable" variant="outlined" hide-details/>
         <v-btn icon="mdi-refresh" variant="text" aria-label="刷新可下载的 JDK" :disabled="loadingJDKs || working"
