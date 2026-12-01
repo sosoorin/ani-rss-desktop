@@ -37,7 +37,7 @@ async function refreshJDKs() {
   configuredJDK.value = current.jdkId
 }
 
-// 从 Adoptium 加载可下载版本，优先选中列表内未安装的 Java 25。
+// 从 Adoptium 加载可下载版本，优先选中列表内的 Java 25。
 async function loadJDKVersions() {
   if (loadingJDKs.value) return
   loadingJDKs.value = true
@@ -45,10 +45,7 @@ async function loadJDKVersions() {
   try {
     availableJDKs.value = (await Desktop.getJDKVersions()) ?? []
     if (!availableJDKs.value.some(release => release.id === jdkRelease.value)) {
-      const preferred = availableJDKs.value.find(release => release.major === 25 && !installedVersions.value.has(release.runtime))
-          ?? availableJDKs.value.find(release => release.major === 25)
-          ?? availableJDKs.value[0]
-      jdkRelease.value = preferred?.id ?? null
+      jdkRelease.value = (availableJDKs.value.find(release => release.major === 25) ?? availableJDKs.value[0])?.id ?? null
     }
     if (!availableJDKs.value.length) jdkSourceError.value = '此系统暂无可下载的版本。'
   } catch (error) {
