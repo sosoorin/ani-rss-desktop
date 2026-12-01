@@ -28,6 +28,9 @@
   <a href="https://github.com/wushuo894/ani-rss-desktop/releases">
     <img src="https://img.shields.io/github/downloads/wushuo894/ani-rss-desktop/total?label=downloads&color=2563eb" alt="Downloads" />
   </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/wushuo894/ani-rss-desktop" alt="License" />
+  </a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555555" alt="Platforms" />
 </p>
 
@@ -138,3 +141,9 @@ go tool mygo build -platform linux/amd64,windows/amd64,darwin/arm64 -skip-instal
 3. 运行 **Build desktop** 工作流，自动生成签名全量更新包与各平台更新清单并发布 `v<版本号>`。本地构建如需生成签名更新文件，也需通过同名环境变量提供私钥。
 
 </details>
+
+---
+
+## 开源协议
+
+本项目基于 [GPL-2.0](LICENSE) 开源协议发布。
