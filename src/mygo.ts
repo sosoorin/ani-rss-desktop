@@ -71,6 +71,10 @@ export interface Status {
   speed: number;
   /** 当前操作处于可取消的下载阶段。 */
   cancelable: boolean;
+  /** 后台或手动检查发现更新的 ani-rss 版本。 */
+  updateAvailable: boolean;
+  /** 检查到的最新版本号。 */
+  latestVersion: string;
 }
 
 export interface UpdateInfo {
@@ -97,7 +101,7 @@ export const Desktop = {
   changePassword: bind<[string, string], void>("Desktop.ChangePassword", (username: string, next: string) => [username, next]),
   /** CheckDesktopUpdate 打开桌面端更新窗口，检查、安装和重启由 MyGo 负责。 */
   checkDesktopUpdate: bind<[], void>("Desktop.CheckDesktopUpdate", () => []),
-  /** CheckUpdate 返回当前版本与 GitHub 最新正式版本。 */
+  /** CheckUpdate 返回当前版本与 GitHub 最新正式版本，并同步界面徽标。 */
   checkUpdate: bind<[], UpdateInfo>("Desktop.CheckUpdate", () => []),
   /** ClearLogs 清空桌面端缓存的进程输出，不影响 ani-rss 写入数据目录的日志文件。 */
   clearLogs: bind<[], void>("Desktop.ClearLogs", () => []),

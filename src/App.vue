@@ -30,7 +30,7 @@ const stateLabels: Record<string, string> = {
   stopped: '已停止', starting: '启动中', running: '运行中', stopping: '停止中', failed: '启动失败',
 }
 const page = ref<(typeof sections)[number]['id']>('overview')
-const {status, notification, settingsDirty, progress, transfer, cancelDownload} = provideDesktopState()
+const {status, notification, settingsDirty, updateAvailable, progress, transfer, cancelDownload} = provideDesktopState()
 const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
 </script>
 
@@ -53,8 +53,9 @@ const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
               @click="page = section.id"
           >
             {{ section.title }}
-            <template v-if="section.id === 'settings' && settingsDirty" #append>
-              <span class="nav-dot" title="有未保存的更改" aria-label="有未保存的更改"></span>
+            <template #append>
+              <span v-if="section.id === 'settings' && settingsDirty" class="nav-dot" title="有未保存的更改" aria-label="有未保存的更改"></span>
+              <span v-else-if="section.id === 'overview' && updateAvailable" class="nav-dot" title="有可用的 ani-rss 更新" aria-label="有可用的 ani-rss 更新"></span>
             </template>
           </v-btn>
         </nav>

@@ -45,6 +45,8 @@ func main() {
 		return
 	}
 	mygo.Bind(desktop)
+	// 后台更新检查：启动 30 秒后首查，之后每 4 小时一次，前端轮询 GetStatus 读取徽标。
+	go desktop.backgroundCheck()
 	// 桌面端更新使用独立发行源和框架弹窗，与 ANI-RSS JAR 更新分别处理。
 	mygo.Use(updater.New(updater.Options{Language: "zh-Hans"}))
 	var updateInstalled atomic.Bool

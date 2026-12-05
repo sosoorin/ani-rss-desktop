@@ -38,19 +38,21 @@ type storage struct {
 }
 
 type Status struct {
-	State      string `json:"state"`
-	Message    string `json:"message"`
-	URL        string `json:"url"`
-	Version    string `json:"version"`
-	RunningJDK string `json:"runningJdk"`
-	RunningDir string `json:"runningDir"`
-	Swagger    bool   `json:"swagger"`
-	MCP        bool   `json:"mcp"`
-	Operation  string `json:"operation"`
-	Received   int64  `json:"received"`
-	Total      int64  `json:"total"`
-	Speed      int64  `json:"speed"`      // 最近约一秒的下载速率，单位为字节每秒。
-	Cancelable bool   `json:"cancelable"` // 当前操作处于可取消的下载阶段。
+	State           string `json:"state"`
+	Message         string `json:"message"`
+	URL             string `json:"url"`
+	Version         string `json:"version"`
+	RunningJDK      string `json:"runningJdk"`
+	RunningDir      string `json:"runningDir"`
+	Swagger         bool   `json:"swagger"`
+	MCP             bool   `json:"mcp"`
+	Operation       string `json:"operation"`
+	Received        int64  `json:"received"`
+	Total           int64  `json:"total"`
+	Speed           int64  `json:"speed"`           // 最近约一秒的下载速率，单位为字节每秒。
+	Cancelable      bool   `json:"cancelable"`      // 当前操作处于可取消的下载阶段。
+	UpdateAvailable bool   `json:"updateAvailable"` // 后台或手动检查发现更新的 ani-rss 版本。
+	LatestVersion   string `json:"latestVersion"`   // 检查到的最新版本号。
 }
 
 // Desktop 是前端调用的本机管理服务。op 串行化配置和进程操作，mu 保护界面快照。

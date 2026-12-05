@@ -18,6 +18,9 @@ export function provideDesktopState() {
     const running = computed(() => status.value?.state === 'running')
     const active = computed(() => ['starting', 'stopping', 'running'].includes(status.value?.state ?? ''))
     const working = computed(() => busy.value || Boolean(status.value?.operation))
+    // 后台检查发现的 ani-rss 新版只作徽标提示，点击后才进入现有更新流程。
+    const updateAvailable = computed(() => Boolean(status.value?.updateAvailable))
+    const latestVersion = computed(() => status.value?.latestVersion ?? '')
     const progress = computed(() => status.value?.total ? Math.min(100, status.value.received / status.value.total * 100) : undefined)
     const transfer = computed(() => status.value ? formatTransfer(status.value.received, status.value.total, status.value.speed) : '')
     let polling = false
@@ -77,6 +80,7 @@ export function provideDesktopState() {
 
     const state = {
         status, busy, notification, settingsDirty, desktopVersion, running, active, working, progress, transfer,
+        updateAvailable, latestVersion,
         notify, act, cancelDownload,
     }
     provide(desktopStateKey, state)

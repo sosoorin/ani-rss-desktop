@@ -4,7 +4,7 @@ import {useDesktopState} from '../desktopState'
 import {Desktop, type Overview, type UpdateInfo} from '../mygo'
 
 const emit = defineEmits<{ showJdks: [] }>()
-const {status, busy, running, active, working, notify, act} = useDesktopState()
+const {status, busy, running, active, working, notify, act, updateAvailable, latestVersion} = useDesktopState()
 const overview = ref<Overview>()
 const overviewError = ref('')
 const updateInfo = ref<UpdateInfo>()
@@ -117,6 +117,9 @@ onDeactivated(() => {
           status.message
         }}
       </v-alert>
+      <v-alert v-else-if="updateAvailable" color="primary" variant="tonal" density="compact" class="mt-4">
+        发现 ani-rss 新版 v{{ latestVersion }}，点击「检查更新」下载安装。
+      </v-alert>
       <div class="controls">
         <v-btn color="primary" prepend-icon="mdi-play" :disabled="active || working" @click="startService">启动</v-btn>
         <v-btn variant="tonal" prepend-icon="mdi-restart" :disabled="!running || working" @click="act(Desktop.restart)">
@@ -125,7 +128,11 @@ onDeactivated(() => {
         <v-btn variant="tonal" prepend-icon="mdi-stop" :disabled="!active || working" @click="act(Desktop.stop)">停止
         </v-btn>
         <v-spacer/>
-        <v-btn variant="text" prepend-icon="mdi-update" :disabled="working" @click="checkUpdate">检查更新</v-btn>
+        <v-btn variant="text" prepend-icon="mdi-update" :disabled="working" @click="checkUpdate">检查更新
+          <template v-if="updateAvailable" #append>
+            <span class="nav-dot" title="有可用的 ani-rss 更新" aria-label="有可用的 ani-rss 更新"></span>
+          </template>
+        </v-btn>
       </div>
     </section>
     <div class="metrics">

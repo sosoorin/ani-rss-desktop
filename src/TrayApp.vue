@@ -6,7 +6,7 @@ import {provideDesktopState} from './desktopState'
 import brand from './brand.png'
 
 useAppearance()
-const {status, busy, working, notification, desktopVersion, progress, transfer, act, cancelDownload} = provideDesktopState()
+const {status, busy, working, notification, desktopVersion, progress, transfer, updateAvailable, latestVersion, act, cancelDownload} = provideDesktopState()
 const labels: Record<string, string> = {
   stopped: '已停止', starting: '正在启动', running: '运行中', stopping: '正在停止', failed: '启动失败',
 }
@@ -57,6 +57,9 @@ const canOpenWeb = computed(() => canRestart.value && Boolean(status.value?.url)
 
     <nav class="tray-links" aria-label="桌面端操作">
       <button @click="act(Desktop.showMainWindow)"><i class="mdi mdi-view-dashboard-outline" aria-hidden="true"/>显示主窗口<i class="mdi mdi-chevron-right trailing" aria-hidden="true"/></button>
+      <button v-if="updateAvailable" @click="act(Desktop.showMainWindow)">
+        <i class="mdi mdi-package-up" aria-hidden="true"/>ani-rss 新版 v{{ latestVersion }} 可用<span class="update-dot" aria-hidden="true"/><i class="mdi mdi-chevron-right trailing" aria-hidden="true"/>
+      </button>
       <button :disabled="working" @click="act(Desktop.checkDesktopUpdate)"><i class="mdi mdi-update" aria-hidden="true"/>检查桌面端更新<i class="mdi mdi-chevron-right trailing" aria-hidden="true"/></button>
     </nav>
     <footer class="tray-footer">

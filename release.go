@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type jarRelease struct {
@@ -48,14 +50,44 @@ func latestRelease(ctx context.Context) (jarRelease, error) {
 	return jarRelease{}, errors.New("发行版中缺少 ani-rss.jar")
 }
 
-// CheckUpdate 返回当前版本与 GitHub 最新正式版本。
+// CheckUpdate 返回当前版本与 GitHub 最新正式版本，并同步界面徽标。
 func (d *Desktop) CheckUpdate() (UpdateInfo, error) {
 	release, err := latestRelease(d.ctx)
 	if err != nil {
 		return UpdateInfo{}, err
 	}
 	current := d.GetStatus().Version
-	return UpdateInfo{Current: current, Latest: release.Version, Available: newerVersion(release.Version, current)}, nil
+	info := UpdateInfo{Current: current, Latest: release.Version, Available: newerVersion(release.Version, current)}
+	d.setUpdate(info.Available, release.Version)
+	return info, nil
+}
+
+const (
+	updateCheckDelay    = 30 * time.Second // 启动后先等一会儿再首查，避开启动高峰。
+	updateCheckInterval = 4 * time.Hour    // 之后每 4 小时检查一次。
+)
+
+// backgroundCheck 后台常驻：启动 30 秒后首查，随后循环 sleep 每 4 小时检查一次。
+func (d *Desktop) backgroundCheck() {
+	time.Sleep(updateCheckDelay)
+	for {
+		release, err := latestRelease(d.ctx)
+		if err != nil {
+			// 网络失败不更新徽标，下个周期再试。
+			log.Printf("后台检查 ani-rss 更新失败：%v", err)
+		} else {
+			d.setUpdate(newerVersion(release.Version, d.GetStatus().Version), release.Version)
+		}
+		time.Sleep(updateCheckInterval)
+	}
+}
+
+// setUpdate 把检查结果写入界面状态（徽标）。
+func (d *Desktop) setUpdate(available bool, latest string) {
+	d.mu.Lock()
+	d.status.UpdateAvailable = available
+	d.status.LatestVersion = latest
+	d.mu.Unlock()
 }
 
 // Update 校验下载文件，再串行执行停机、替换和必要的回滚。
@@ -86,6 +118,8 @@ func (d *Desktop) Update() error {
 			return err
 		}
 		d.setVersion(version)
+		// 装上的就是最新版，清掉徽标并落盘，避免重启后误报。
+		d.setUpdate(false, version)
 		if !wasActive {
 			return nil
 		}
