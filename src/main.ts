@@ -8,7 +8,7 @@ import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import App from './App.vue'
 
-// 用同一组颜色定义 Vuetify 控件与页面状态。
+// 与 ani-rss-ui 保持完全一致的 Element Plus 蓝主色与深浅画布体系。
 const vuetify = createVuetify({
     components,
     directives,
@@ -18,26 +18,31 @@ const vuetify = createVuetify({
             desktopDark: {
                 dark: true,
                 colors: {
-                    background: '#191411',
-                    surface: '#251e19',
-                    primary: '#ffae91',
-                    'on-primary': '#35180e',
-                    secondary: '#d0b9ad',
-                    success: '#85d1ac',
-                    error: '#ffa0ae',
-                    warning: '#f0c47c',
+                    background: '#0b0e14',
+                    surface: '#151922',
+                    'surface-bright': '#1a1f2b',
+                    'surface-variant': '#1e2433',
+                    primary: '#409eff',
+                    'on-primary': '#ffffff',
+                    secondary: '#909399',
+                    success: '#34d399',
+                    error: '#f56c6c',
+                    warning: '#e6a23c',
                 },
             },
             desktop: {
                 dark: false,
                 colors: {
-                    background: '#faf7f2',
-                    surface: '#fffdf9',
-                    primary: '#a03e25',
-                    secondary: '#725e54',
-                    success: '#1b785a',
-                    error: '#b62e47',
-                    warning: '#8b5b0a',
+                    background: '#f4f6fa',
+                    surface: '#ffffff',
+                    'surface-bright': '#ffffff',
+                    'surface-variant': '#eef1f6',
+                    primary: '#409eff',
+                    'on-primary': '#ffffff',
+                    secondary: '#606266',
+                    success: '#10b981',
+                    error: '#f56c6c',
+                    warning: '#e6a23c',
                 },
             },
         },

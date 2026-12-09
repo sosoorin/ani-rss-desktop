@@ -82,69 +82,118 @@ onDeactivated(() => {
 
 <template>
   <div class="page-content">
-    <header class="page-header"><h1>JDK 管理</h1></header>
+    <header class="page-header">
+      <div>
+        <h1>JDK 管理</h1>
+        <p class="page-subtitle">管理本机或托管的 Java 25+ 运行环境</p>
+      </div>
+      <div class="heading-actions">
+        <v-btn variant="tonal" prepend-icon="mdi-magnify" :disabled="working"
+               @click="act(async () => { await Desktop.discoverJDKs(); await refreshJDKs() }, '本机扫描完成')">
+          扫描本机
+        </v-btn>
+        <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" :disabled="working"
+               @click="jdkPath = ''; dialog = 'addJDK'">
+          手动添加
+        </v-btn>
+      </div>
+    </header>
+
     <section class="panel">
       <div class="panel-heading">
-        <h2>已添加的 JDK</h2>
-        <div class="heading-actions">
-          <v-btn variant="text" prepend-icon="mdi-magnify" :disabled="working"
-                 @click="act(async () => { await Desktop.discoverJDKs(); await refreshJDKs() }, '本机扫描完成')">扫描本机
-          </v-btn>
-          <v-btn variant="tonal" color="primary" prepend-icon="mdi-plus" :disabled="working"
-                 @click="jdkPath = ''; dialog = 'addJDK'">手动添加
-          </v-btn>
+        <div class="jdk-head-group">
+          <h2>已添加的 JDK</h2>
+          <span class="jdk-count-pill mono">{{ jdks.length }} 个</span>
         </div>
       </div>
-      <v-table v-if="jdks.length" density="comfortable" class="jdk-table">
-        <thead>
-        <tr>
-          <th>版本与架构</th>
-          <th>来源与路径</th>
-          <th>状态</th>
-          <th>操作</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr v-for="jdk in jdks" :key="jdk.id">
-          <td><strong>Java {{ jdk.version }}</strong>
-            <div class="muted mono">{{ jdk.arch }}</div>
-          </td>
-          <td><span>{{ jdk.managed ? 'Temurin 下载' : jdk.discovered ? '系统发现' : '手动添加' }}</span>
-            <div class="jdk-path mono muted" :title="jdk.java">{{ jdk.java }}</div>
-          </td>
-          <td>
-            <v-chip v-if="status?.runningJdk === jdk.id" size="small" color="success">使用中</v-chip>
-            <v-chip v-if="configuredJDK === jdk.id" size="small" color="primary">下次启动</v-chip>
-            <v-chip v-if="!jdk.usable" size="small" color="error">{{
-                jdk.major < 25 ? '版本不兼容' : '路径不可用'
-              }}
-            </v-chip>
-          </td>
-          <td class="jdk-actions">
-            <v-btn size="small" variant="text" color="primary"
-                   :disabled="working || !jdk.usable || configuredJDK === jdk.id"
-                   @click="act(async () => { await Desktop.selectJDK(jdk.id); await refreshJDKs() }, '已用于下次启动')">
-              选用
+
+      <div v-if="jdks.length" class="jdk-list">
+        <div
+            v-for="jdk in jdks"
+            :key="jdk.id"
+            class="jdk-card"
+            :class="{
+              'is-running': status?.runningJdk === jdk.id,
+              'is-selected': configuredJDK === jdk.id,
+              'is-invalid': !jdk.usable
+            }">
+          <div class="jdk-badge" :class="{ 'is-invalid': !jdk.usable }">
+            {{ jdk.major || '?' }}
+          </div>
+
+          <div class="jdk-info">
+            <div class="jdk-title-row">
+              <strong class="jdk-version">Java {{ jdk.version }}</strong>
+              <span class="jdk-meta-pill mono">{{ jdk.arch }}</span>
+              <span class="jdk-meta-pill">{{ jdk.managed ? 'Temurin 托管' : jdk.discovered ? '系统发现' : '手动添加' }}</span>
+              <span v-if="status?.runningJdk === jdk.id" class="jdk-status-pill is-running">使用中</span>
+              <span v-if="configuredJDK === jdk.id" class="jdk-status-pill is-selected">下次启动</span>
+              <span v-if="!jdk.usable" class="jdk-status-pill is-error">
+                {{ jdk.major < 25 ? '版本不兼容' : '路径不可用' }}
+              </span>
+            </div>
+            <div class="jdk-path-line mono" :title="jdk.java">{{ jdk.java }}</div>
+          </div>
+
+          <div class="jdk-card-actions">
+            <v-btn
+                size="small"
+                variant="tonal"
+                color="primary"
+                :disabled="working || !jdk.usable || configuredJDK === jdk.id"
+                @click="act(async () => { await Desktop.selectJDK(jdk.id); await refreshJDKs() }, '已用于下次启动')">
+              {{ configuredJDK === jdk.id ? '已选用' : '选用' }}
             </v-btn>
-            <v-btn size="small" variant="text" color="error" :disabled="working || status?.runningJdk === jdk.id"
-                   @click="confirmRemove(jdk)">{{ jdk.managed ? '删除' : '移除' }}
+            <v-btn
+                size="small"
+                variant="text"
+                color="error"
+                :disabled="working || status?.runningJdk === jdk.id"
+                @click="confirmRemove(jdk)">
+              {{ jdk.managed ? '删除' : '移除' }}
             </v-btn>
-          </td>
-        </tr>
-        </tbody>
-      </v-table>
-      <p v-else class="empty">添加现有 JDK，或下载 Temurin JDK 25 来启动 ani-rss。</p>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="jdk-empty">
+        <span class="jdk-empty-icon"><v-icon icon="mdi-language-java" size="24"/></span>
+        <div class="jdk-empty-title">暂无可用的 JDK</div>
+        <div class="jdk-empty-desc">点击右上角扫描本机或手动添加，也可以在下方一键下载 Eclipse Temurin JDK 25</div>
+      </div>
     </section>
+
     <section class="panel">
-      <h2>下载 Eclipse Temurin</h2>
+      <div class="panel-heading">
+        <div>
+          <h2>下载 Eclipse Temurin</h2>
+          <p class="jdk-section-desc">从 Adoptium 官方源下载并自动托管运行环境</p>
+        </div>
+      </div>
       <div class="download-controls">
-        <v-select v-model="jdkRelease" :items="releaseItems" item-title="title" item-value="id" label="JDK 发行版本"
-                  :loading="loadingJDKs" :disabled="loadingJDKs || !releaseItems.length || working"
-                  density="comfortable" variant="outlined" hide-details/>
-        <v-btn icon="mdi-refresh" variant="text" aria-label="刷新可下载的 JDK" :disabled="loadingJDKs || working"
-               @click="loadJDKVersions"/>
-        <v-btn color="primary" prepend-icon="mdi-download"
-               :disabled="working || !jdkRelease || selectedReleaseInstalled" @click="installJDK">
+        <v-select
+            v-model="jdkRelease"
+            :items="releaseItems"
+            item-title="title"
+            item-value="id"
+            label="选择 JDK 发行版本"
+            :loading="loadingJDKs"
+            :disabled="loadingJDKs || !releaseItems.length || working"
+            density="comfortable"
+            variant="outlined"
+            hide-details/>
+        <v-btn
+            icon="mdi-refresh"
+            variant="tonal"
+            aria-label="刷新可下载的 JDK"
+            :disabled="loadingJDKs || working"
+            @click="loadJDKVersions"/>
+        <v-btn
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-download"
+            :disabled="working || !jdkRelease || selectedReleaseInstalled"
+            @click="installJDK">
           {{ selectedReleaseInstalled ? '已安装' : '下载 JDK' }}
         </v-btn>
       </div>
@@ -173,7 +222,7 @@ onDeactivated(() => {
         </v-card-text>
         <v-card-actions>
           <v-spacer/>
-          <v-btn :disabled="busy" @click="dialog = null">取消</v-btn>
+          <v-btn variant="text" :disabled="busy" @click="dialog = null">取消</v-btn>
           <v-btn type="submit" color="primary" variant="flat" :disabled="!jdkPath" :loading="busy">添加</v-btn>
         </v-card-actions>
       </v-form>
@@ -185,7 +234,7 @@ onDeactivated(() => {
       </v-card-text>
       <v-card-actions>
         <v-spacer/>
-        <v-btn :disabled="busy" @click="dialog = null">取消</v-btn>
+        <v-btn variant="text" :disabled="busy" @click="dialog = null">取消</v-btn>
         <v-btn color="error" variant="flat" :loading="busy"
                @click="act(async () => { if (selectedForRemoval) await Desktop.deleteJDK(selectedForRemoval.id); await refreshJDKs(); dialog = null })">
           确定
@@ -194,3 +243,206 @@ onDeactivated(() => {
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+.jdk-head-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jdk-count-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--settings-highlight);
+  border: 1px solid var(--line);
+}
+
+.jdk-section-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.jdk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jdk-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--settings-highlight);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.jdk-card:hover {
+  border-color: var(--line-strong);
+}
+
+.jdk-card.is-selected {
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 6%, var(--settings-highlight));
+}
+
+.jdk-card.is-running {
+  border-color: color-mix(in srgb, var(--running) 34%, transparent);
+}
+
+.jdk-card.is-invalid {
+  opacity: 0.72;
+}
+
+.jdk-badge {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 760;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.jdk-badge.is-invalid {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.28);
+}
+
+.jdk-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.jdk-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jdk-version {
+  font-size: 13.5px;
+  font-weight: 680;
+  color: var(--ink);
+}
+
+.jdk-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--muted);
+  background: var(--paper-solid);
+  border: 1px solid var(--line);
+}
+
+.jdk-status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.jdk-status-pill.is-running {
+  color: var(--running);
+  background: var(--running-soft);
+}
+
+.jdk-status-pill.is-selected {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.jdk-status-pill.is-error {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.14);
+}
+
+.jdk-path-line {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jdk-card-actions {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.jdk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 16px 22px;
+  text-align: center;
+}
+
+.jdk-empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  margin-bottom: 2px;
+}
+
+.jdk-empty-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.jdk-empty-desc {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 680px) {
+  .jdk-card {
+    flex-wrap: wrap;
+  }
+
+  .jdk-card-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+}
+</style>

@@ -157,8 +157,11 @@ onDeactivated(() => {
 <template>
   <div class="settings-page">
     <header class="page-header settings-header">
-      <h1>启动设置</h1>
-      <v-btn variant="outlined" color="primary" prepend-icon="mdi-console-line" @click="showLaunchCommand()">
+      <div>
+        <h1>启动设置</h1>
+        <p class="page-subtitle">配置数据目录、监听端口、JVM 堆内存与桌面偏好</p>
+      </div>
+      <v-btn variant="tonal" color="primary" prepend-icon="mdi-console-line" @click="showLaunchCommand()">
         查看启动命令
       </v-btn>
     </header>
@@ -281,13 +284,22 @@ onDeactivated(() => {
         </section>
       </div>
 
-      <footer class="settings-footer">
-        <span class="save-hint" :class="{ 'invalid-hint': invalidSettings }" role="status">{{ saveHint }}</span>
+      <footer class="panel settings-footer" :class="{ 'is-dirty': changed && !invalidSettings, 'is-invalid': !!invalidSettings }">
+        <div class="save-status" role="status">
+          <v-icon
+              class="save-status-icon"
+              size="18"
+              :icon="invalidSettings ? 'mdi-alert-circle-outline' : changed ? 'mdi-circle-edit-outline' : 'mdi-check-circle-outline'"/>
+          <span class="save-hint">{{ saveHint }}</span>
+        </div>
         <div class="heading-actions">
-          <v-btn :color="running ? undefined : 'primary'" :variant="running ? 'tonal' : 'flat'" :disabled="!canSave"
+          <v-btn :color="running ? undefined : 'primary'" :variant="running ? 'tonal' : 'flat'"
+                 prepend-icon="mdi-content-save-outline" :disabled="!canSave"
                  @click="saveSettings(false)">保存设置
           </v-btn>
-          <v-btn v-if="running" color="primary" :disabled="!canSave" @click="saveSettings(true)">保存并重启</v-btn>
+          <v-btn v-if="running" color="primary" variant="flat" prepend-icon="mdi-restart"
+                 :disabled="!canSave" @click="saveSettings(true)">保存并重启
+          </v-btn>
         </div>
       </footer>
     </template>
@@ -458,30 +470,54 @@ onDeactivated(() => {
   transform: rotate(180deg);
 }
 
-/* 表单滚动时保留保存入口，键盘焦点仍按文档顺序移动。 */
 .settings-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   margin-top: 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: 0 -3px 12px #4a2e1d0d;
+  padding: 14px 20px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.settings-footer.is-dirty {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+}
+
+.settings-footer.is-invalid {
+  border-color: rgba(245, 108, 108, 0.36);
+}
+
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.save-status-icon {
+  color: var(--running);
+  flex: none;
+}
+
+.settings-footer.is-dirty .save-status-icon {
+  color: var(--accent);
+}
+
+.settings-footer.is-invalid .save-status-icon,
+.settings-footer.is-invalid .save-hint {
+  color: rgb(var(--v-theme-error));
 }
 
 .save-hint {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.invalid-hint {
-  color: rgb(var(--v-theme-error));
+.settings-footer.is-dirty .save-hint {
+  color: var(--ink);
 }
 
 @container (max-width: 620px) {
