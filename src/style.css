@@ -55,10 +55,18 @@
 /* 页面填满客户区，窗口外轮廓、圆角和阴影由系统负责。 */
 html, body, #app {
     height: 100%;
-    overflow: hidden;
+    overflow: hidden !important;
     background: transparent;
+    scrollbar-width: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .v-application {
@@ -96,7 +104,7 @@ html, body, #app {
     --desktop-titlebar-height: var(--mygo-titlebar-height, 44px);
 }
 
-/* 拖动层透明覆盖顶部，原生按钮叠在网页之上并自行处理鼠标事件。 */
+/* 拖动层透明覆盖顶部边缘，避免遮挡右侧内容区页头按钮，原生按钮由系统叠加。 */
 .window-titlebar {
     --app-region: drag;
     position: absolute;
@@ -107,7 +115,7 @@ html, body, #app {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    height: var(--desktop-titlebar-height);
+    height: min(22px, var(--desktop-titlebar-height));
     overflow: hidden;
     color: var(--muted);
     user-select: none;
@@ -123,25 +131,20 @@ html, body, #app {
     color: var(--ink);
 }
 
-/* 细滚动条，减少桌面端视觉干扰。 */
+/* 隐藏滚动条，保持桌面端界面整洁（仍支持滚轮与触控板滚动）。 */
+.sidebar,
+.main,
+.log-panel {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
 .sidebar::-webkit-scrollbar,
 .main::-webkit-scrollbar,
 .log-panel::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-}
-
-.sidebar::-webkit-scrollbar-thumb,
-.main::-webkit-scrollbar-thumb,
-.log-panel::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--muted) 28%, transparent);
-}
-
-.sidebar::-webkit-scrollbar-thumb:hover,
-.main::-webkit-scrollbar-thumb:hover,
-.log-panel::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--muted) 48%, transparent);
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 /* 侧边栏：与 ani-rss-ui MainLayoutView 一致的毛玻璃导航条。 */
@@ -150,10 +153,15 @@ html, body, #app {
     flex-direction: column;
     height: 100%;
     overflow-y: auto;
-    padding: max(22px, calc(var(--desktop-titlebar-height) + 12px)) 12px 14px;
+    padding: max(22px, calc(var(--desktop-titlebar-height) + 6px)) 12px 14px;
     border-right: 1px solid var(--line);
     background: var(--sidebar);
     backdrop-filter: blur(20px);
+}
+
+.immersive-window .brand {
+    --app-region: drag;
+    user-select: none;
 }
 
 .brand {
@@ -286,20 +294,63 @@ html, body, #app {
 }
 
 .main {
+    --main-pad-x: clamp(20px, 4vw, 40px);
     width: min(100%, 1080px);
     height: 100%;
     overflow-y: auto;
     margin: 0 auto;
-    padding: max(24px, calc(var(--desktop-titlebar-height) + 12px)) clamp(20px, 4vw, 40px) 36px;
+    padding: 0 var(--main-pad-x) 36px;
 }
 
 .page-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 14px;
     min-height: 40px;
-    margin-bottom: 14px;
+    margin: 0 calc(var(--main-pad-x) * -1) 4px;
+    padding: 12px var(--main-pad-x) 14px;
+    background: transparent;
+}
+
+/* 渐隐羽化毛玻璃遮罩，默认透明清晰，滚动到页头下方时平滑淡入模糊。 */
+.page-header::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -22px 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--cream) 36%, transparent) 0%,
+        color-mix(in srgb, var(--cream) 14%, transparent) 62%,
+        transparent 100%
+    );
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+    transition: opacity 0.2s ease;
+}
+
+.main.is-scrolled .page-header::before {
+    opacity: 1;
+}
+
+/* 沉浸式窗口下右侧页头空白处也可直接拖动窗口，交互按钮保持可点击。 */
+.immersive-window .page-header {
+    --app-region: drag;
+    user-select: none;
+}
+
+.immersive-window .page-header .v-btn,
+.immersive-window .page-header button,
+.immersive-window .page-header a {
+    --app-region: no-drag;
 }
 
 h1 {
@@ -615,8 +666,31 @@ td .v-progress-linear {
 
 .log-controls, .field-with-button, .download-controls {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 8px;
+}
+
+.download-controls > .v-btn,
+.field-with-button > .v-btn {
+    height: auto !important;
+    min-height: 48px;
+}
+
+.log-controls > .v-btn {
+    height: auto !important;
+    min-height: 40px;
+}
+
+.v-overlay__scrim {
+    backdrop-filter: blur(6px);
+}
+
+.dialog-card {
+    border-radius: 16px !important;
+    border: 1px solid var(--line-strong) !important;
+    background: color-mix(in srgb, var(--paper-solid) 90%, transparent) !important;
+    backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: var(--inner-highlight), 0 24px 60px rgba(0, 0, 0, 0.28) !important;
 }
 
 .log-controls .v-input {
@@ -651,7 +725,7 @@ td .v-progress-linear {
 
 .log-panel {
     margin-top: 12px;
-    height: calc(100vh - var(--desktop-titlebar-height) - 252px);
+    height: calc(100vh - 252px);
     min-height: 220px;
     font-family: "JetBrains Mono", "Fira Code", "Cascadia Mono", "DejaVu Sans Mono", "Noto Sans Mono", Consolas, monospace;
 }

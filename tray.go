@@ -44,8 +44,8 @@ func (p *trayPanel) toggle() {
 	}
 	panel := mygo.NewFlyout(mygo.FlyoutOptions{
 		Tray: p.tray, Placement: mygo.PlacementBottom, Gap: 8,
-		Width: 360, Height: 420, FitContent: true,
-		MinWidth: 360, MaxWidth: 360, MaxHeight: 640,
+		Width: 300, Height: 380, FitContent: true,
+		MinWidth: 300, MaxWidth: 300, MaxHeight: 640,
 		Focusable: true, Hidden: true, Shadow: true, Popover: true,
 		// 原生窗口同步裁剪圆角；Linux 由透明页面中的 CSS 绘制同样的轮廓。
 		CornerRadius: 16,

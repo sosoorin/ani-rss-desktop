@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, nextTick, ref, watch} from 'vue'
 import {isMyGo, runtime} from 'mygo-runtime'
 import {useAppearance} from './appearance'
 import {provideDesktopState} from './desktopState'
@@ -30,6 +30,14 @@ const stateLabels: Record<string, string> = {
   stopped: '已停止', starting: '启动中', running: '运行中', stopping: '停止中', failed: '启动失败',
 }
 const page = ref<(typeof sections)[number]['id']>('overview')
+const mainEl = ref<HTMLElement | null>(null)
+const mainScrolled = ref(false)
+const onMainScroll = () => {
+  mainScrolled.value = (mainEl.value?.scrollTop ?? 0) > 4
+}
+watch(page, () => {
+  nextTick(onMainScroll)
+})
 const {status, notification, settingsDirty, updateAvailable, progress, transfer, cancelDownload} = provideDesktopState()
 const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
 </script>
@@ -70,7 +78,7 @@ const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
         </div>
       </aside>
 
-      <main class="main">
+      <main ref="mainEl" class="main" :class="{ 'is-scrolled': mainScrolled }" @scroll.passive="onMainScroll">
         <div v-if="status?.operation" class="operation" role="status">
           <span>{{ status.operation }}</span>
           <span class="operation-detail">

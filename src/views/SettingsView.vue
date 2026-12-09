@@ -390,8 +390,17 @@ onDeactivated(() => {
   color: var(--accent);
 }
 
+.settings-card .field-with-button {
+  align-items: stretch;
+}
+
 .settings-card .field-with-button .v-input {
   min-width: 0;
+}
+
+.settings-card .field-with-button .v-btn {
+  height: auto !important;
+  min-height: 48px;
 }
 
 .runtime-row, .preference-row {

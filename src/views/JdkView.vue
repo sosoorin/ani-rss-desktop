@@ -201,45 +201,83 @@ onDeactivated(() => {
     </section>
   </div>
 
-  <v-dialog :model-value="dialog !== null" :persistent="busy" max-width="520"
+  <v-dialog :model-value="dialog !== null" :persistent="busy" max-width="480"
             @update:model-value="value => { if (!value) dialog = null }">
-    <v-card v-if="dialog === 'addJDK'" class="dialog-card">
-      <v-card-title>手动添加 JDK</v-card-title>
+    <v-card v-if="dialog === 'addJDK'" class="dialog-card jdk-dialog">
+      <div class="jdk-dialog-header">
+        <span class="jdk-dialog-icon is-accent">
+          <v-icon icon="mdi-language-java" size="20"/>
+        </span>
+        <div class="jdk-dialog-title">
+          <h3>手动添加 JDK</h3>
+          <p>选择本机 Java 25+ 安装目录或 java 可执行文件</p>
+        </div>
+        <v-btn icon="mdi-close" variant="text" size="small" density="comfortable" :disabled="busy"
+               aria-label="关闭" @click="dialog = null"/>
+      </div>
       <v-form
           @submit.prevent="act(async () => { await Desktop.addJDK(jdkPath); await refreshJDKs(); dialog = null }, 'JDK 已添加')">
-        <v-card-text>
-          <v-text-field v-model="jdkPath" label="JDK 目录或 java 可执行文件" variant="outlined" density="compact"/>
-          <div class="controls mt-0">
-            <v-btn variant="tonal"
-                   @click="act(async () => { const path = await Desktop.pickPath('jdk'); if (path) jdkPath = path })">
+        <div class="jdk-dialog-body">
+          <v-text-field
+              v-model="jdkPath"
+              label="JDK 路径"
+              placeholder="输入或选择 JDK 目录 / java 可执行文件"
+              prepend-inner-icon="mdi-folder-outline"
+              variant="outlined"
+              density="comfortable"
+              clearable
+              hide-details/>
+          <div class="jdk-pick-row">
+            <v-btn
+                variant="tonal"
+                prepend-icon="mdi-folder-search-outline"
+                :disabled="busy"
+                @click="act(async () => { const path = await Desktop.pickPath('jdk'); if (path) jdkPath = path })">
               选择目录
             </v-btn>
-            <v-btn variant="tonal"
-                   @click="act(async () => { const path = await Desktop.pickPath('java'); if (path) jdkPath = path })">
+            <v-btn
+                variant="tonal"
+                prepend-icon="mdi-file-cog-outline"
+                :disabled="busy"
+                @click="act(async () => { const path = await Desktop.pickPath('java'); if (path) jdkPath = path })">
               选择可执行文件
             </v-btn>
           </div>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer/>
+        </div>
+        <div class="jdk-dialog-footer">
           <v-btn variant="text" :disabled="busy" @click="dialog = null">取消</v-btn>
-          <v-btn type="submit" color="primary" variant="flat" :disabled="!jdkPath" :loading="busy">添加</v-btn>
-        </v-card-actions>
+          <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-plus"
+                 :disabled="!jdkPath?.trim()" :loading="busy">
+            添加
+          </v-btn>
+        </div>
       </v-form>
     </v-card>
-    <v-card v-else-if="dialog === 'removeJDK' && selectedForRemoval" class="dialog-card">
-      <v-card-title>{{ selectedForRemoval.managed ? '删除 JDK' : '移除 JDK' }}</v-card-title>
-      <v-card-text>Java {{ selectedForRemoval.version }}
-        将从列表移除。{{ selectedForRemoval.managed ? '对应的安装文件也将删除。' : '' }}
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer/>
+
+    <v-card v-else-if="dialog === 'removeJDK' && selectedForRemoval" class="dialog-card jdk-dialog">
+      <div class="jdk-dialog-header">
+        <span class="jdk-dialog-icon is-error">
+          <v-icon icon="mdi-delete-outline" size="20"/>
+        </span>
+        <div class="jdk-dialog-title">
+          <h3>{{ selectedForRemoval.managed ? '删除 JDK' : '移除 JDK' }}</h3>
+          <p>Java {{ selectedForRemoval.version }} · {{ selectedForRemoval.arch }}</p>
+        </div>
+        <v-btn icon="mdi-close" variant="text" size="small" density="comfortable" :disabled="busy"
+               aria-label="关闭" @click="dialog = null"/>
+      </div>
+      <div class="jdk-dialog-body">
+        <p class="jdk-remove-copy">
+          Java {{ selectedForRemoval.version }} 将从列表中移除。{{ selectedForRemoval.managed ? '对应的托管安装文件也将一并删除。' : '' }}
+        </p>
+      </div>
+      <div class="jdk-dialog-footer">
         <v-btn variant="text" :disabled="busy" @click="dialog = null">取消</v-btn>
         <v-btn color="error" variant="flat" :loading="busy"
                @click="act(async () => { if (selectedForRemoval) await Desktop.deleteJDK(selectedForRemoval.id); await refreshJDKs(); dialog = null })">
           确定
         </v-btn>
-      </v-card-actions>
+      </div>
     </v-card>
   </v-dialog>
 </template>
@@ -262,6 +300,91 @@ onDeactivated(() => {
   color: var(--muted);
   background: var(--settings-highlight);
   border: 1px solid var(--line);
+}
+
+.jdk-dialog {
+  overflow: hidden;
+}
+
+.jdk-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 18px 14px 20px;
+}
+
+.jdk-dialog-icon {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+}
+
+.jdk-dialog-icon.is-accent {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+}
+
+.jdk-dialog-icon.is-error {
+  background: rgba(245, 108, 108, 0.14);
+  border: 1px solid rgba(245, 108, 108, 0.28);
+  color: #f56c6c;
+}
+
+.jdk-dialog-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.jdk-dialog-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 680;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.jdk-dialog-title p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.jdk-dialog-body {
+  display: grid;
+  gap: 12px;
+  padding: 4px 20px 20px;
+}
+
+.jdk-pick-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.jdk-pick-row .v-btn {
+  height: 38px !important;
+  border-radius: 10px;
+}
+
+.jdk-remove-copy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.jdk-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
 }
 
 .jdk-section-desc {
