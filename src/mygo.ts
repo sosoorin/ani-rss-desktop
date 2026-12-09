@@ -81,6 +81,8 @@ export interface UpdateInfo {
   current: string;
   latest: string;
   available: boolean;
+  notes: string;
+  publishedAt: string;
 }
 
 // ---- Services ----

@@ -1,3 +1,1 @@
-- 扩大 macOS、Windows 和 Linux 的本机 JDK 扫描范围，可发现通过 Homebrew、Scoop、SDKMAN 等工具安装的 JDK。
-- 修复 JDK 探测超时后仍可能阻塞桌面端启动的问题。
-- macOS 应用图标支持深色模式。
+- feat: 页面美化

@@ -15,24 +15,30 @@ import (
 )
 
 type jarRelease struct {
-	Version string
-	URL     string
-	Digest  string
-	Size    int64
+	Version     string
+	URL         string
+	Digest      string
+	Size        int64
+	Notes       string
+	PublishedAt string
 }
 
 type UpdateInfo struct {
-	Current   string `json:"current"`
-	Latest    string `json:"latest"`
-	Available bool   `json:"available"`
+	Current     string `json:"current"`
+	Latest      string `json:"latest"`
+	Available   bool   `json:"available"`
+	Notes       string `json:"notes"`
+	PublishedAt string `json:"publishedAt"`
 }
 
 // latestRelease 读取项目的正式发行版及其 JAR 校验信息。
 func latestRelease(ctx context.Context) (jarRelease, error) {
 	const url = "https://api.github.com/repos/wushuo894/ani-rss/releases/latest"
 	var release struct {
-		Tag    string `json:"tag_name"`
-		Assets []struct {
+		Tag         string `json:"tag_name"`
+		Body        string `json:"body"`
+		PublishedAt string `json:"published_at"`
+		Assets      []struct {
 			Name   string `json:"name"`
 			URL    string `json:"browser_download_url"`
 			Digest string `json:"digest"`
@@ -44,7 +50,14 @@ func latestRelease(ctx context.Context) (jarRelease, error) {
 	}
 	for _, asset := range release.Assets {
 		if asset.Name == "ani-rss.jar" {
-			return jarRelease{Version: strings.TrimPrefix(release.Tag, "v"), URL: asset.URL, Digest: asset.Digest, Size: asset.Size}, nil
+			return jarRelease{
+				Version:     strings.TrimPrefix(release.Tag, "v"),
+				URL:         asset.URL,
+				Digest:      asset.Digest,
+				Size:        asset.Size,
+				Notes:       strings.TrimSpace(release.Body),
+				PublishedAt: release.PublishedAt,
+			}, nil
 		}
 	}
 	return jarRelease{}, errors.New("发行版中缺少 ani-rss.jar")
@@ -57,7 +70,13 @@ func (d *Desktop) CheckUpdate() (UpdateInfo, error) {
 		return UpdateInfo{}, err
 	}
 	current := d.GetStatus().Version
-	info := UpdateInfo{Current: current, Latest: release.Version, Available: newerVersion(release.Version, current)}
+	info := UpdateInfo{
+		Current:     current,
+		Latest:      release.Version,
+		Available:   newerVersion(release.Version, current),
+		Notes:       release.Notes,
+		PublishedAt: release.PublishedAt,
+	}
 	d.setUpdate(info.Available, release.Version)
 	return info, nil
 }

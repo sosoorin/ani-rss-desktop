@@ -71,6 +71,85 @@ function checkUpdate() {
   })
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function formatInlineMarkdown(raw: string): string {
+  return escapeHtml(raw)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<span class="note-link">$1</span>')
+}
+
+const formattedUpdateNotes = computed(() => {
+  const raw = updateInfo.value?.notes?.trim()
+  if (!raw) return ''
+  const lines = raw.replace(/\r\n?/g, '\n').split('\n')
+  const blocks: string[] = []
+  let listType: 'ul' | 'ol' | null = null
+  const closeList = () => {
+    if (listType) {
+      blocks.push(`</${listType}>`)
+      listType = null
+    }
+  }
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed) {
+      closeList()
+      continue
+    }
+    const heading = trimmed.match(/^#{1,6}\s+(.+)$/)
+    if (heading) {
+      closeList()
+      blocks.push(`<h4>${formatInlineMarkdown(heading[1])}</h4>`)
+      continue
+    }
+    const ul = trimmed.match(/^[-*•]\s+(.+)$/)
+    if (ul) {
+      if (listType !== 'ul') {
+        closeList()
+        blocks.push('<ul>')
+        listType = 'ul'
+      }
+      blocks.push(`<li>${formatInlineMarkdown(ul[1])}</li>`)
+      continue
+    }
+    const ol = trimmed.match(/^\d+\.\s+(.+)$/)
+    if (ol) {
+      if (listType !== 'ol') {
+        closeList()
+        blocks.push('<ol>')
+        listType = 'ol'
+      }
+      blocks.push(`<li>${formatInlineMarkdown(ol[1])}</li>`)
+      continue
+    }
+    closeList()
+    blocks.push(`<p>${formatInlineMarkdown(trimmed)}</p>`)
+  }
+  closeList()
+  return blocks.join('')
+})
+
+const updatePublishedDate = computed(() => {
+  const iso = updateInfo.value?.publishedAt
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+})
+
 // 启动前读取最新的 JDK 选用状态。
 function startService() {
   return act(async () => {
@@ -111,14 +190,6 @@ onDeactivated(() => {
         <h1>概览</h1>
         <p class="page-subtitle">本地服务运行状态与实时下载队列</p>
       </div>
-      <v-btn
-          v-if="running"
-          color="primary"
-          variant="flat"
-          append-icon="mdi-open-in-new"
-          @click="act(() => Desktop.openWeb('ui'))">
-        打开 Web UI
-      </v-btn>
     </header>
 
     <section class="panel service-panel" :class="`is-${currentState.tone}`">
@@ -130,13 +201,9 @@ onDeactivated(() => {
           <div class="service-identity">
             <div class="service-title-row">
               <h2>ani-rss 服务</h2>
-              <span class="service-state-pill" :class="`is-${currentState.tone}`">
-                <span class="pill-dot"/>
-                {{ currentState.label }}
-              </span>
+              <span v-if="status?.version" class="service-version mono">v{{ status.version }}</span>
             </div>
             <div class="service-meta">
-              <span v-if="status?.version" class="version-pill mono">v{{ status.version }}</span>
               <button
                   v-if="running && status?.url"
                   type="button"
@@ -152,6 +219,10 @@ onDeactivated(() => {
             </div>
           </div>
         </div>
+        <span class="service-state-pill" :class="`is-${currentState.tone}`">
+          <span class="pill-dot"/>
+          {{ currentState.label }}
+        </span>
       </div>
 
       <v-alert v-if="status?.message" color="error" variant="tonal" density="compact" class="mt-4">
@@ -162,7 +233,16 @@ onDeactivated(() => {
       </v-alert>
 
       <div class="controls">
-        <v-btn color="primary" variant="flat" prepend-icon="mdi-play" :disabled="active || working" @click="startService">
+        <v-btn
+            v-if="running"
+            color="primary"
+            variant="flat"
+            append-icon="mdi-open-in-new"
+            :disabled="working"
+            @click="act(() => Desktop.openWeb('ui'))">
+          打开 Web UI
+        </v-btn>
+        <v-btn v-else color="primary" variant="flat" prepend-icon="mdi-play" :disabled="active || working" @click="startService">
           启动
         </v-btn>
         <v-btn variant="tonal" prepend-icon="mdi-restart" :disabled="!running || working" @click="act(Desktop.restart)">
@@ -274,20 +354,41 @@ onDeactivated(() => {
     </section>
   </div>
 
-  <v-dialog v-model="showUpdate" :persistent="busy" max-width="480">
-    <v-card v-if="updateInfo" class="dialog-card">
-      <v-card-title>{{ updateInfo.current ? '更新 ani-rss' : '安装 ani-rss' }}</v-card-title>
-      <v-card-text>
-        {{ updateInfo.current ? '当前版本 v' + updateInfo.current + '，' : '' }}可安装版本 v{{ updateInfo.latest }}。
-        {{ running ? '下载并校验后将自动重启服务。' : '' }}
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer/>
-        <v-btn variant="text" @click="showUpdate = false">取消</v-btn>
-        <v-btn color="primary" variant="flat" @click="showUpdate = false; act(Desktop.update, 'ani-rss 已更新')">
+  <v-dialog v-model="showUpdate" :persistent="busy" max-width="500">
+    <v-card v-if="updateInfo" class="dialog-card update-dialog">
+      <div class="update-dialog-header">
+        <span class="update-dialog-icon">
+          <v-icon icon="mdi-update" size="20"/>
+        </span>
+        <div class="update-dialog-title">
+          <h3>{{ updateInfo.current ? '更新 ani-rss' : '安装 ani-rss' }}</h3>
+          <div class="update-version-row">
+            <span v-if="updateInfo.current" class="update-ver mono">v{{ updateInfo.current }}</span>
+            <v-icon v-if="updateInfo.current" icon="mdi-arrow-right" size="13" class="update-arrow"/>
+            <span class="update-ver is-latest mono">v{{ updateInfo.latest }}</span>
+            <span v-if="updatePublishedDate" class="update-date mono">{{ updatePublishedDate }}</span>
+          </div>
+        </div>
+        <v-btn icon="mdi-close" variant="text" size="small" density="comfortable" :disabled="busy"
+               aria-label="关闭" @click="showUpdate = false"/>
+      </div>
+
+      <div class="update-dialog-body">
+        <div v-if="formattedUpdateNotes" class="update-notes" v-html="formattedUpdateNotes"/>
+        <div v-else class="update-notes-empty">暂无更新说明</div>
+        <div v-if="running" class="update-restart-tip">
+          <v-icon icon="mdi-information-outline" size="14"/>
+          <span>下载并校验完成后将自动重启服务</span>
+        </div>
+      </div>
+
+      <div class="update-dialog-footer">
+        <v-btn variant="text" :disabled="busy" @click="showUpdate = false">取消</v-btn>
+        <v-btn color="primary" variant="flat" prepend-icon="mdi-download"
+               @click="showUpdate = false; act(Desktop.update, 'ani-rss 已更新')">
           下载安装
         </v-btn>
-      </v-card-actions>
+      </div>
     </v-card>
   </v-dialog>
 </template>
@@ -301,26 +402,36 @@ onDeactivated(() => {
 }
 
 .service-identity {
+  display: grid;
   min-width: 0;
   flex: 1;
 }
 
 .service-title-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+}
+
+.service-version {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  opacity: 0.85;
 }
 
 .service-state-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 9px;
+  flex: none;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 620;
   color: var(--muted);
   background: var(--settings-highlight);
   border: 1px solid var(--line);
@@ -354,10 +465,11 @@ onDeactivated(() => {
 .version-pill {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 8px;
+  height: 20px;
+  padding: 0 7px;
   border-radius: 999px;
   font-size: 11px;
+  line-height: 1;
   font-weight: 600;
   color: var(--accent);
   background: var(--accent-soft);
@@ -636,5 +748,178 @@ onDeactivated(() => {
   .kpi-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.update-dialog {
+  overflow: hidden;
+}
+
+.update-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 18px 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.update-dialog-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.update-dialog-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.update-dialog-title h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 680;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.update-version-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.update-ver {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+}
+
+.update-ver.is-latest {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 620;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.update-arrow {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.update-date {
+  margin-left: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: 0.78;
+}
+
+.update-dialog-body {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.update-notes {
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--settings-highlight);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.update-notes::-webkit-scrollbar {
+  display: none;
+}
+
+.update-notes :deep(h4) {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.update-notes :deep(h4:first-child) {
+  margin-top: 0;
+}
+
+.update-notes :deep(p) {
+  margin: 0 0 6px;
+}
+
+.update-notes :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.update-notes :deep(ul),
+.update-notes :deep(ol) {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
+.update-notes :deep(ul:last-child),
+.update-notes :deep(ol:last-child) {
+  margin-bottom: 0;
+}
+
+.update-notes :deep(li) {
+  margin: 3px 0;
+}
+
+.update-notes :deep(code) {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  background: var(--paper-solid);
+  border: 1px solid var(--line);
+}
+
+.update-notes :deep(.note-link) {
+  color: var(--accent);
+}
+
+.update-notes-empty {
+  padding: 14px;
+  border-radius: 11px;
+  border: 1px dashed var(--line);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.update-restart-tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.update-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
 }
 </style>

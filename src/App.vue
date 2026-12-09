@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import {computed, nextTick, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {isMyGo, runtime} from 'mygo-runtime'
 import {useAppearance} from './appearance'
 import {provideDesktopState} from './desktopState'
+import {Desktop} from './mygo'
 import JdkView from './views/JdkView.vue'
 import LogsView from './views/LogsView.vue'
 import OverviewView from './views/OverviewView.vue'
@@ -30,16 +31,30 @@ const stateLabels: Record<string, string> = {
   stopped: '已停止', starting: '启动中', running: '运行中', stopping: '停止中', failed: '启动失败',
 }
 const page = ref<(typeof sections)[number]['id']>('overview')
-const mainEl = ref<HTMLElement | null>(null)
-const mainScrolled = ref(false)
-const onMainScroll = () => {
-  mainScrolled.value = (mainEl.value?.scrollTop ?? 0) > 4
-}
-watch(page, () => {
-  nextTick(onMainScroll)
-})
-const {status, notification, settingsDirty, updateAvailable, progress, transfer, cancelDownload} = provideDesktopState()
+const {status, running, working, notification, settingsDirty, updateAvailable, progress, transfer, act, cancelDownload} = provideDesktopState()
 const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
+
+const toastIcons: Record<string, string> = {
+  success: 'mdi-check-circle',
+  error: 'mdi-alert-circle',
+  warning: 'mdi-alert',
+  info: 'mdi-information',
+  primary: 'mdi-information',
+}
+const toastIcon = computed(() => toastIcons[notification.value.color] ?? 'mdi-information')
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+const closeToast = () => {
+  clearTimeout(toastTimer)
+  notification.value.open = false
+}
+watch(() => [notification.value.open, notification.value.message, notification.value.color], ([open, , color]) => {
+  clearTimeout(toastTimer)
+  if (!open) return
+  toastTimer = setTimeout(() => {
+    notification.value.open = false
+  }, color === 'error' ? 5200 : 3400)
+})
+onBeforeUnmount(() => clearTimeout(toastTimer))
 </script>
 
 <template>
@@ -67,28 +82,33 @@ const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
             </template>
           </v-btn>
         </nav>
-        <div class="sidebar-footer">
-          <div class="app-status" :class="status?.state" role="status">
-            <span class="status-dot" :class="status?.state"></span>
-            {{ stateLabel }}
+        <div class="sidebar-bottom">
+          <v-btn
+              v-if="running"
+              class="sidebar-web-btn"
+              type="button"
+              variant="text"
+              block
+              :ripple="false"
+              prepend-icon="mdi-web"
+              append-icon="mdi-arrow-top-right"
+              :disabled="working"
+              @click="act(() => Desktop.openWeb('ui'))">
+            打开 Web UI
+          </v-btn>
+          <div class="sidebar-footer">
+            <div class="app-status" :class="status?.state" role="status">
+              <span class="status-dot" :class="status?.state"></span>
+              {{ stateLabel }}
+            </div>
+            <v-btn class="appearance-button" type="button" variant="text" size="small" density="comfortable"
+                   :icon="appearanceOption.icon" :title="`主题 · ${appearanceOption.label}`"
+                   :aria-label="`切换主题，当前为${appearanceOption.label}`" @click="setAppearance(appearanceOption.next)"/>
           </div>
-          <v-btn class="appearance-button" type="button" variant="text" size="small" density="comfortable"
-                 :icon="appearanceOption.icon" :title="`主题 · ${appearanceOption.label}`"
-                 :aria-label="`切换主题，当前为${appearanceOption.label}`" @click="setAppearance(appearanceOption.next)"/>
         </div>
       </aside>
 
-      <main ref="mainEl" class="main" :class="{ 'is-scrolled': mainScrolled }" @scroll.passive="onMainScroll">
-        <div v-if="status?.operation" class="operation" role="status">
-          <span>{{ status.operation }}</span>
-          <span class="operation-detail">
-            <span v-if="transfer" class="mono">{{ transfer }}</span>
-            <span v-if="progress !== undefined" class="mono">{{ Math.round(progress) }}%</span>
-            <v-btn v-if="status.cancelable" size="x-small" variant="text" color="primary" @click="cancelDownload">取消</v-btn>
-          </span>
-          <v-progress-linear :model-value="progress" :indeterminate="progress === undefined" color="primary" rounded/>
-        </div>
-
+      <main class="main">
         <!-- 保留打开过的页面，切换菜单时保留输入和滚动位置。 -->
         <KeepAlive>
           <OverviewView v-if="page === 'overview'" @show-jdks="page = 'jdk'"/>
@@ -99,9 +119,36 @@ const stateLabel = computed(() => stateLabels[status.value?.state ?? 'stopped'])
       </main>
     </div>
 
-    <v-snackbar v-model="notification.open" :color="notification.color" :timeout="4800">{{
-        notification.message
-      }}
-    </v-snackbar>
+    <Transition name="op-dock">
+      <div v-if="status?.operation" class="operation-dock" role="status">
+        <div class="operation-head">
+          <span class="operation-title">
+            <v-icon icon="mdi-loading" size="16" class="operation-spin"/>
+            <span>{{ status.operation }}</span>
+          </span>
+          <span class="operation-detail">
+            <span v-if="transfer" class="mono">{{ transfer }}</span>
+            <span v-if="progress !== undefined" class="mono operation-percent">{{ Math.round(progress) }}%</span>
+            <v-btn v-if="status.cancelable" size="x-small" variant="tonal" color="primary" class="operation-cancel"
+                   @click="cancelDownload">取消
+            </v-btn>
+          </span>
+        </div>
+        <v-progress-linear :model-value="progress" :indeterminate="progress === undefined" color="primary" height="4"
+                           rounded/>
+      </div>
+    </Transition>
+
+    <Transition name="toast-pill">
+      <div
+          v-if="notification.open"
+          class="toast-pill"
+          :class="`is-${notification.color || 'info'}`"
+          role="status"
+          @click="closeToast">
+        <v-icon :icon="toastIcon" size="17" class="toast-icon"/>
+        <span class="toast-text">{{ notification.message }}</span>
+      </div>
+    </Transition>
   </v-app>
 </template>
